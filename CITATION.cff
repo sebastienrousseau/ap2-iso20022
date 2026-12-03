@@ -12,7 +12,7 @@ abstract: >-
 authors:
   - family-names: Rousseau
     given-names: Sebastien
-    email: sebastian.rousseau@gmail.com
+    email: sebastienrousseau@users.noreply.github.com
 version: "0.0.6"
 date-released: "2026-10-03"
 license: "Apache-2.0 OR MIT"
