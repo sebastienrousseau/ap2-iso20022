@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+# CI toolchain (test, lint, type check, MCP inspector), hash-pinned in
+# ci.txt so every `pip install` in .github/workflows is pinned (OpenSSF
+# Scorecard Pinned-Dependencies). The package itself installs with
+# `--no-deps` on top of this, so its runtime dependencies are listed here
+# with the ranges pyproject.toml declares. Compiled for the matrix floor
+# (3.10) with --universal so one file serves every leg.
+# Regenerate:
+#   uv pip compile --generate-hashes --universal --python-version 3.10 \
+#     requirements/ci.in -o requirements/ci.txt
+# Runtime (pyproject [tool.poetry.dependencies] plus the `oracle` extra).
+# GHSA-84m7-p3x7-pcfv: mcp <1.30.0 and 2.0.x/2.1.x are affected.
+mcp>=1.30.0,!=2.0.*,!=2.1.*,<3
+eth-account>=0.11,<1
+httpx>=0.27,<1
+cryptography>=50.0.0
+# Build backend: the package installs with --no-build-isolation, so
+# poetry-core comes from this tree, pinned by hash, rather than from an
+# unpinned isolated build environment.
+poetry-core
+# Tests (pyproject dev group).
+pytest>=9.0.3,<10.0.0
+pytest-cov>=6.0.0,<8.0.0
+respx>=0.21,<1
+packaging>=23
+tomli>=2 ; python_version < "3.11"
+# Lint, format, types.
+ruff>=0.1,<0.18
+black>=26.3.1
+mypy>=1.11,<3.0
