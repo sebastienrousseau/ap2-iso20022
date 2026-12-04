@@ -3,9 +3,9 @@
   "maintainers": [
     "sebastienrousseau"
   ],
-  "title": "ap2-iso20022",
+  "title": "ap2-iso20022: AP2 and x402 agent-payment mandates to ISO 20022 pain.001 and pacs.008 records",
   "display_name": "AP2 ISO 20022 MCP",
-  "description": "Model Context Protocol (MCP) server that bridges AP2 (Agent Payments Protocol) and x402 agent-payment mandates into wire-valid ISO 20022 pain.001 and pacs.008 records. Normalises AP2/x402 mandates, checks them, and converts to initiation and clearing/settlement messages while enforcing spending-cap, expiry and authorisation guardrails. Apache-2.0, pure Python over stdio, streamable HTTP or SSE.",
+  "description": "Model Context Protocol (MCP) server for teams wiring AI-agent payments into bank rails: it bridges AP2 (Agent Payments Protocol) and x402 mandates into wire-valid ISO 20022 pain.001 and pacs.008 records. 11 tools normalise AP2/x402 mandates, check them, convert them to initiation and clearing/settlement messages, and enforce spending-cap, expiry, token-amount and signature guardrails. Pure Python over stdio, streamable HTTP or SSE; transforms and validates only, never moves money; Apache-2.0 OR MIT, 100% branch coverage.",
   "version": "0.0.7",
   "repository": "https://github.com/sebastienrousseau/ap2-iso20022",
   "homepage": "https://ap2-iso20022.com",
