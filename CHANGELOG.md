@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Nano (`XNO`) in `normalize_token_amount` (30 decimal places, exact to
+  every raw digit) and in `get_token_fiat_rate` (CoinGecko id `nano`), so
+  x402 mandates denominated in XNO can be normalised and priced (#28).
+
 ### Security
 
 - The release tooling (`requirements/build.txt`) floors `filelock >= 4.2.1`

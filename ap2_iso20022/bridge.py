@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Context, Decimal, InvalidOperation
 from typing import Any
 
 from eth_account import Account
@@ -296,6 +296,7 @@ _TOKEN_IDS = {
     "EURC": "euro-coin",
     "ETH": "ethereum",
     "SOL": "solana",
+    "XNO": "nano",
 }
 
 
@@ -313,7 +314,7 @@ def get_token_fiat_rate(
 
     Args:
         token_symbol: One of the supported symbols (USDC, USDT, EURC, ETH,
-            SOL); matched case-insensitively.
+            SOL, XNO); matched case-insensitively.
         fiat_currency: Fiat currency code to price in (default ``USD``).
 
     Returns:
@@ -410,6 +411,9 @@ _TOKEN_DECIMALS = {
     "EURC": 6,
     "ETH": 18,
     "SOL": 9,
+    # Nano: 1 XNO is 10**30 raw, more digits than the default 28-digit
+    # Decimal context holds; normalize_token_amount widens it.
+    "XNO": 30,
 }
 
 # EIP-2612 permit fields that must be present and well-formed.
@@ -498,7 +502,7 @@ def normalize_token_amount(
     """Normalise raw on-chain base units to a human token amount.
 
     Divides ``raw_base_units`` by ``10**decimals`` for the token's precision
-    (USDC/USDT/EURC=6, SOL=9, ETH=18) and trims trailing zeros.
+    (USDC/USDT/EURC=6, SOL=9, ETH=18, XNO=30) and trims trailing zeros.
 
     Raises:
         ValueError: on an unsupported token, a non-numeric amount, or a
@@ -514,7 +518,10 @@ def normalize_token_amount(
     # scaleb shifts the decimal point without rounding the coefficient; format
     # 'f' forces fixed-point (never scientific), then trim the fraction. The
     # '.' introduced by decimals >= 6 makes the strip safe for whole amounts.
-    fixed = format(raw.scaleb(-decimals), "f")
+    # The context is as wide as the amount, so no digit is rounded away
+    # (an XNO amount can carry 39 significant digits).
+    context = Context(prec=max(len(raw.as_tuple().digits), 28))
+    fixed = format(raw.scaleb(-decimals, context=context), "f")
     amount = fixed.rstrip("0").rstrip(".")
     return {"amount": amount, "decimals": decimals}
 
