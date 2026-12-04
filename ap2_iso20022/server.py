@@ -217,7 +217,7 @@ def to_pacs008(
     description=(
         "Fetch a spot token->fiat exchange rate from the CoinGecko public "
         "API, e.g. to price a crypto-denominated (x402) mandate in fiat. "
-        "Supports USDC, USDT, EURC, ETH and SOL. Requires the optional "
+        "Supports USDC, USDT, EURC, ETH, SOL and XNO. Requires the optional "
         "'oracle' extra (pip install ap2-iso20022[oracle]). Reaches an "
         "external service: the returned rate is a live spot price, not a "
         "guarantee, and this tool never moves money."
@@ -226,7 +226,7 @@ def to_pacs008(
 def get_token_fiat_rate(
     token_symbol: Annotated[
         str,
-        Field(description="Token symbol: USDC, USDT, EURC, ETH or SOL."),
+        Field(description="Token symbol: USDC, USDT, EURC, ETH, SOL or XNO."),
     ],
     fiat_currency: Annotated[
         str, Field(description="Fiat currency code to price in.")
@@ -313,8 +313,8 @@ def validate_mandate_expiry(
     annotations=_PURE_READ,
     description=(
         "Normalise raw on-chain base units to a human token amount using the "
-        "token's decimals (USDC/USDT/EURC=6, SOL=9, ETH=18). Returns amount "
-        "and decimals. Errors on an unsupported token."
+        "token's decimals (USDC/USDT/EURC=6, SOL=9, ETH=18, XNO=30). Returns "
+        "amount and decimals. Errors on an unsupported token."
     ),
 )
 def normalize_token_amount(

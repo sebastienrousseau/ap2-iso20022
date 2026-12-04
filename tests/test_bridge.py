@@ -247,6 +247,18 @@ def test_get_token_fiat_rate_maps_symbol_and_fiat():
     assert result["rate"] == "2500.5"
 
 
+@respx.mock
+def test_get_token_fiat_rate_prices_xno_via_nano_id():
+    # Nano (XNO) is priced through CoinGecko's "nano" coin id (issue #28).
+    route = respx.get(_ORACLE_URL).mock(
+        return_value=httpx.Response(200, json={"nano": {"usd": 0.85}})
+    )
+    result = bridge.get_token_fiat_rate("xno", "usd")
+    assert route.calls.last.request.url.params["ids"] == "nano"
+    assert result["token"] == "XNO"
+    assert result["rate"] == "0.85"
+
+
 def test_get_token_fiat_rate_unknown_symbol_errors():
     result = bridge.get_token_fiat_rate("DOGE")
     assert "error" in result
@@ -384,6 +396,20 @@ def test_normalize_token_amount_eth():
 def test_normalize_token_amount_fractional():
     res = bridge.normalize_token_amount(1_500_000, "USDC")
     assert res["amount"] == "1.5"
+
+
+def test_normalize_token_amount_xno_whole():
+    # Nano has 30 decimal places: 1 XNO is 10**30 raw (issue #28).
+    res = bridge.normalize_token_amount(10**30, "XNO")
+    assert res == {"amount": "1", "decimals": 30}
+
+
+def test_normalize_token_amount_xno_keeps_every_digit():
+    # 133,248,297 XNO plus 1 raw is 39 significant digits, past the
+    # default 28-digit Decimal context; no digit may be rounded away.
+    raw = 133_248_297 * 10**30 + 1
+    res = bridge.normalize_token_amount(raw, "xno")
+    assert res["amount"] == "133248297." + "0" * 29 + "1"
 
 
 def test_normalize_token_amount_unsupported_token():

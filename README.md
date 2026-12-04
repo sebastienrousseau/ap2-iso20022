@@ -2,7 +2,7 @@
 
 # ap2-iso20022: Agent-payment mandates → wire-valid ISO 20022
 
-[![Glama MCP server score](https://glama.ai/mcp/servers/sebastienrousseau/ap2-iso20022/badges/score.svg)](https://glama.ai/mcp/servers/sebastienrousseau/ap2-iso20022)
+<a href="https://glama.ai/mcp/servers/sebastienrousseau/ap2-iso20022"><img src="https://glama.ai/mcp/servers/sebastienrousseau/ap2-iso20022/badges/score.svg" alt="Glama MCP server score" height="28" /></a>
 
 **Bridge [AP2][ap2] (Google's Agent Payments Protocol) and [x402][x402]
 (Coinbase's HTTP-402) mandates into ISO 20022 `pain.001` / `pacs.008` records —
