@@ -56,6 +56,12 @@ def test_to_decimal_variants():
     assert bridge._to_decimal("nope") is None
 
 
+def test_parse_when_reads_a_value_without_offset_as_utc():
+    assert bridge._parse_when("2026-03-02") == bridge._parse_when(
+        "2026-03-02T00:00:00Z"
+    )
+
+
 def test_parse_when_variants():
     assert bridge._parse_when("") is None
     assert bridge._parse_when("bad") is None
@@ -163,6 +169,15 @@ def test_check_mandate_expiry_violation_and_skip():
     assert any("expired" in v for v in res["violations"])
     # No as_of -> expiry check skipped even though expiry is set.
     assert bridge.check_mandate(expired)["ok"] is True
+
+
+def test_check_mandate_compares_a_plain_date_with_a_utc_timestamp():
+    # Found by fuzz/fuzz_tools.py: a date-only expiry against a "...Z"
+    # as_of raised "can't compare offset-naive and offset-aware".
+    mandate = bridge.normalize_mandate(_canonical(expiry="2026-12-31"))
+    assert bridge.check_mandate(mandate, as_of="2026-06-01T00:00:00Z")["ok"]
+    late = bridge.check_mandate(mandate, as_of="2027-01-01T00:00:00Z")
+    assert any("expired" in v for v in late["violations"])
 
 
 def test_check_mandate_warns_without_proof():

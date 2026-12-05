@@ -39,7 +39,7 @@ The canonical mandate is a plain dict:
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Context, Decimal, InvalidOperation
 from typing import Any
 
@@ -191,13 +191,20 @@ def from_x402(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _parse_when(value: str) -> datetime | None:
-    """Parse an ISO date/datetime string to a datetime; None if unparseable."""
+    """Parse an ISO date/datetime string to a datetime; None if unparseable.
+
+    A value without a UTC offset is read as UTC, so a plain date and a
+    ``...Z`` timestamp compare instead of raising TypeError.
+    """
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
 
 
 def check_mandate(
