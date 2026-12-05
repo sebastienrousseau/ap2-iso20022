@@ -67,13 +67,18 @@ def _first(d: dict[str, Any], keys: tuple[str, ...]) -> Any:
 
 
 def _to_decimal(value: Any) -> Decimal | None:
-    """Coerce a value to Decimal via str (no binary-float noise); None if bad."""
+    """Coerce a value to Decimal via str (no binary-float noise); None if bad.
+
+    NaN and the infinities are not amounts, caps or timestamps, and NaN
+    raises on comparison, so they come back as None too.
+    """
     if value in (None, ""):
         return None
     try:
-        return Decimal(str(value))
+        number = Decimal(str(value))
     except (InvalidOperation, ValueError, TypeError):
         return None
+    return number if number.is_finite() else None
 
 
 def _decimal_or_raise(value: Any, name: str) -> Decimal:

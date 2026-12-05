@@ -56,6 +56,13 @@ def test_to_decimal_variants():
     assert bridge._to_decimal("nope") is None
 
 
+@pytest.mark.parametrize("value", ["NaN", "-nan", "sNaN", "Infinity", "-inf"])
+def test_to_decimal_refuses_non_finite_values(value):
+    # Found by fuzz/fuzz_tools.py: NaN reached a comparison and raised
+    # InvalidOperation out of the tools.
+    assert bridge._to_decimal(value) is None
+
+
 def test_parse_when_reads_a_value_without_offset_as_utc():
     assert bridge._parse_when("2026-03-02") == bridge._parse_when(
         "2026-03-02T00:00:00Z"
@@ -178,6 +185,43 @@ def test_check_mandate_compares_a_plain_date_with_a_utc_timestamp():
     assert bridge.check_mandate(mandate, as_of="2026-06-01T00:00:00Z")["ok"]
     late = bridge.check_mandate(mandate, as_of="2027-01-01T00:00:00Z")
     assert any("expired" in v for v in late["violations"])
+
+
+@pytest.mark.parametrize("cap", ["NaN", "sNaN"])
+def test_check_mandate_ignores_a_cap_that_is_not_a_number(cap):
+    res = bridge.check_mandate(
+        bridge.normalize_mandate(_canonical(max_amount=cap))
+    )
+    assert not any("cap" in v for v in res["violations"])
+
+
+def test_normalize_mandate_refuses_a_nan_amount():
+    with pytest.raises(ValueError, match="positive number"):
+        bridge.normalize_mandate(_canonical(amount="NaN"))
+
+
+@pytest.mark.parametrize(
+    "field", ["proposed_amount_usd", "daily_cap", "spent_today"]
+)
+def test_spend_limits_refuse_non_finite_numbers(field):
+    args = {"proposed_amount_usd": 10, field: float("nan")}
+    with pytest.raises(ValueError, match=f"{field} must be a number"):
+        bridge.check_agent_spend_limits("agent-7", **args)
+
+
+def test_permit_with_a_nan_deadline_is_a_violation():
+    permit = {
+        "owner": "0x" + "a" * 40,
+        "spender": "0x" + "b" * 40,
+        "value": "1",
+        "nonce": 0,
+        "deadline": "NaN",
+    }
+    res = bridge.validate_eip712_permit(permit, 1)
+    assert res["is_valid"] is False
+    assert any(
+        "deadline is not a valid number" in v for v in res["violations"]
+    )
 
 
 def test_check_mandate_warns_without_proof():
