@@ -13,8 +13,8 @@ Everything CI checks, you can run locally:
 ```sh
 pip install -e ".[oracle]" pytest pytest-cov respx ruff black mypy
 pytest                                  # tests plus the coverage gate
-ruff check ap2_iso20022/ tests/ examples/ benches/
-black --check ap2_iso20022/ tests/ examples/ benches/
+ruff check ap2_iso20022/ tests/ examples/ benches/ fuzz/
+black --check ap2_iso20022/ tests/ examples/ benches/ fuzz/
 mypy ap2_iso20022/
 python benches/bench_bridge.py --quick  # the benchmark still runs
 ```
@@ -66,6 +66,31 @@ that stops compiling fails the build rather than rotting.
 If you make signature verification cheaper, say so in the changelog with the
 before and after. It is currently ~1,450x the dearest other step and is the
 only number here worth optimising.
+
+## Fuzzing
+
+`fuzz/fuzz_tools.py` is an [Atheris](https://github.com/google/atheris)
+target for the MCP tool arguments, the input this server takes from agents
+it does not control. Each input is one JSON tool call; its arguments are
+checked against the tool's signature as the MCP layer does, then passed to
+every tool except `get_token_fiat_rate` (which calls CoinGecko; a fuzzer
+must not reach the network), the prompt and the guardrail resource. A tool
+must answer with a JSON-serialisable dict or an `{"error": ...}` payload;
+any exception is a crash.
+
+- **On pull requests**, ClusterFuzzLite (`.github/workflows/cflite-pr.yml`)
+  builds the target from `.clusterfuzzlite/` and fuzzes it for five
+  minutes.
+- **In `make check`**, `tests/test_fuzz_corpus.py` replays every file in
+  `fuzz/corpus/fuzz_tools/` through the same target, so a regression fails
+  without Atheris installed. The `crash-*` files are inputs that once
+  crashed a tool; keep each one there when fixing what it found.
+- **Locally** (Linux x86_64; Atheris has no macOS wheels):
+
+  ```sh
+  pip install atheris
+  python fuzz/fuzz_tools.py -max_total_time=60 work-corpus/ fuzz/corpus/fuzz_tools/
+  ```
 
 ## The shared conformance file
 
