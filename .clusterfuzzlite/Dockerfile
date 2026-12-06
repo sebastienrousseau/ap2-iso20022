@@ -4,7 +4,7 @@
 # ClusterFuzzLite's build image for Python (AGENTS.md 6.1): it brings
 # Atheris and PyInstaller. Pinned by digest so the tag cannot change what
 # builds; Dependabot (docker, /.clusterfuzzlite) moves it.
-FROM gcr.io/oss-fuzz-base/base-builder-python:v1@sha256:0a99205a0f4be030a6fe64ac4f698156cd34a61f763acb195f9f410dfe254cff
+FROM gcr.io/oss-fuzz-base/base-builder-python:v1@sha256:1947f3209728b76f2fdc47c51ced3a7655ad4f8fe084130693de7b18548d1a13
 COPY . $SRC/ap2-iso20022
 WORKDIR $SRC/ap2-iso20022
 COPY .clusterfuzzlite/build.sh $SRC/
