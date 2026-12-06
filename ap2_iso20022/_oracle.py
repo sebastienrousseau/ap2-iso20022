@@ -80,6 +80,13 @@ def get_token_fiat_rate(
         }
 
     vs = str(fiat_currency or "USD").lower()
+    return _fetch_rate(httpx, symbol, coin_id, vs)
+
+
+def _fetch_rate(
+    httpx: Any, symbol: str, coin_id: str, vs: str
+) -> dict[str, Any]:
+    """Fetch one CoinGecko simple-price quote through ``httpx``."""
     try:
         response = httpx.get(
             _COINGECKO_URL,

@@ -91,6 +91,11 @@ def _first(d: dict[str, Any], keys: tuple[str, ...]) -> Any:
     return None
 
 
+def _text(raw: dict[str, Any], key: str) -> str:
+    """``raw[key]`` as a string; missing, None and empty all read as empty."""
+    return str(raw.get(key, "") or "")
+
+
 def normalize_mandate(raw: dict[str, Any]) -> dict[str, Any]:
     """Validate and canonicalise a mandate dict.
 
@@ -99,21 +104,21 @@ def normalize_mandate(raw: dict[str, Any]) -> dict[str, Any]:
             not a positive number.
     """
     mandate = {
-        "mandate_id": str(raw.get("mandate_id", "") or ""),
-        "payer_name": str(raw.get("payer_name", "") or ""),
-        "payer_account_iban": str(raw.get("payer_account_iban", "") or ""),
-        "payer_agent_bic": str(raw.get("payer_agent_bic", "") or ""),
-        "payee_name": str(raw.get("payee_name", "") or ""),
-        "payee_account_iban": str(raw.get("payee_account_iban", "") or ""),
-        "payee_agent_bic": str(raw.get("payee_agent_bic", "") or ""),
+        "mandate_id": _text(raw, "mandate_id"),
+        "payer_name": _text(raw, "payer_name"),
+        "payer_account_iban": _text(raw, "payer_account_iban"),
+        "payer_agent_bic": _text(raw, "payer_agent_bic"),
+        "payee_name": _text(raw, "payee_name"),
+        "payee_account_iban": _text(raw, "payee_account_iban"),
+        "payee_agent_bic": _text(raw, "payee_agent_bic"),
         "amount": raw.get("amount"),
-        "currency": str(raw.get("currency", "") or "").upper(),
-        "reference": str(raw.get("reference", "") or ""),
-        "execution_date": str(raw.get("execution_date", "") or ""),
+        "currency": _text(raw, "currency").upper(),
+        "reference": _text(raw, "reference"),
+        "execution_date": _text(raw, "execution_date"),
         "max_amount": raw.get("max_amount"),
-        "expiry": str(raw.get("expiry", "") or ""),
-        "proof_type": str(raw.get("proof_type", "") or ""),
-        "proof_value": str(raw.get("proof_value", "") or ""),
+        "expiry": _text(raw, "expiry"),
+        "proof_type": _text(raw, "proof_type"),
+        "proof_value": _text(raw, "proof_value"),
     }
     missing = [f for f in _REQUIRED if not mandate.get(f)]
     if missing:
@@ -233,15 +238,12 @@ def check_mandate(
     if missing:
         violations.append(f"missing required field(s): {', '.join(missing)}")
 
-    amount = _to_decimal(mandate.get("amount"))
-    cap = _to_decimal(mandate.get("max_amount"))
-    if amount is not None and cap is not None and amount > cap:
-        violations.append(f"amount {amount} exceeds spending cap {cap}")
-
-    expiry = _parse_when(str(mandate.get("expiry", "")))
-    now = _parse_when(as_of) if as_of else None
-    if expiry is not None and now is not None and now > expiry:
-        violations.append(f"mandate expired at {mandate['expiry']}")
+    for violation in (
+        _cap_violation(mandate),
+        _expiry_violation(mandate, as_of),
+    ):
+        if violation is not None:
+            violations.append(violation)
 
     if not (mandate.get("proof_type") and mandate.get("proof_value")):
         warnings.append(
@@ -254,6 +256,26 @@ def check_mandate(
         "violations": violations,
         "warnings": warnings,
     }
+
+
+def _cap_violation(mandate: dict[str, Any]) -> str | None:
+    """The spending-cap violation (``amount > max_amount``), if any."""
+    amount = _to_decimal(mandate.get("amount"))
+    cap = _to_decimal(mandate.get("max_amount"))
+    if amount is not None and cap is not None and amount > cap:
+        return f"amount {amount} exceeds spending cap {cap}"
+    return None
+
+
+def _expiry_violation(
+    mandate: dict[str, Any], as_of: str | None
+) -> str | None:
+    """The expiry violation, if both ``expiry`` and ``as_of`` are given."""
+    expiry = _parse_when(str(mandate.get("expiry", "")))
+    now = _parse_when(as_of) if as_of else None
+    if expiry is not None and now is not None and now > expiry:
+        return f"mandate expired at {mandate['expiry']}"
+    return None
 
 
 def _today_or(value: str) -> str:

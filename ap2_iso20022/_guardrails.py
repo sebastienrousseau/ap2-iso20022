@@ -181,6 +181,21 @@ def verify_x402_signature(
     return {"is_valid": is_valid, "recovered_address": str(recovered)}
 
 
+def _malformed_permit_fields(permit: dict[str, Any]) -> list[str]:
+    """A violation for each present permit field that is not well-formed."""
+    violations: list[str] = []
+    for field in ("owner", "spender"):
+        value = permit.get(field)
+        if value not in (None, "") and not _is_hex_address(value):
+            violations.append(f"{field} is not a valid address: {value!r}")
+
+    for field in ("value", "nonce", "deadline"):
+        value = permit.get(field)
+        if value not in (None, "") and _to_decimal(value) is None:
+            violations.append(f"{field} is not a valid number: {value!r}")
+    return violations
+
+
 def validate_eip712_permit(
     permit: dict[str, Any], now_timestamp: Any
 ) -> dict[str, Any]:
@@ -200,15 +215,7 @@ def validate_eip712_permit(
     if missing:
         violations.append(f"missing permit field(s): {', '.join(missing)}")
 
-    for field in ("owner", "spender"):
-        value = permit.get(field)
-        if value not in (None, "") and not _is_hex_address(value):
-            violations.append(f"{field} is not a valid address: {value!r}")
-
-    for field in ("value", "nonce", "deadline"):
-        value = permit.get(field)
-        if value not in (None, "") and _to_decimal(value) is None:
-            violations.append(f"{field} is not a valid number: {value!r}")
+    violations += _malformed_permit_fields(permit)
 
     now = _decimal_or_raise(now_timestamp, "now_timestamp")
     deadline = _to_decimal(permit.get("deadline"))
