@@ -45,7 +45,7 @@ step the caller takes with `pain001` or `pacs008`.
 | **Entry point** | `ap2_iso20022.server:main` (console script: `ap2-iso20022-mcp`) | Launches the server over stdio, or over streamable HTTP / SSE with `--transport` (`_cli.py` + `_transports.py`, ADR 0001) |
 | **SDK shim** | `ap2_iso20022/_mcp_compat.py` | Builds the server on either supported major of the `mcp` SDK (2.x `MCPServer`, 1.x `FastMCP`) |
 | **Version** | `ap2_iso20022/__init__.py` | Single source of truth (`__version__`) |
-| **Tests** | `tests/test_bridge.py`, `tests/test_server.py`, `tests/test_transports.py`, `tests/test_mcp_sdk_compat.py`, `tests/test_suite_conformance.py` | The bridge, the tool surface, the command line, the SDK shim, and the shared suite conformance gate |
+| **Tests** | `tests/test_bridge.py`, `tests/test_bridge_oracle.py`, `tests/test_bridge_guardrails.py`, `tests/test_server.py`, `tests/test_transports.py`, `tests/test_mcp_sdk_compat.py`, `tests/test_suite_conformance.py` | The bridge, the tool surface, the command line, the SDK shim, and the shared suite conformance gate |
 | **Examples** | `examples/01_ap2_to_pain001.py`, `examples/02_x402_to_pacs008.py`, `examples/03_guardrails.py` | Runnable walkthroughs; CI runs every one |
 | **Benchmarks** | `benches/bench_bridge.py` | Per-payment cost; `docs/index.md` explains the result |
 | **Release helpers** | `scripts/verify_versions.py`, `scripts/check_suite_consistency.py` | Assert every restatement of the version agrees; compare the tree against what PyPI has published |

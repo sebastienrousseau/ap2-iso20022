@@ -58,9 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `bridge.py` (596 lines) is split into cohesive modules under the
-  500-line file ceiling (`_guardrails.py`, `_oracle.py`, `_numbers.py`);
-  `bridge` still re-exports every name, so imports and behaviour are
-  unchanged.
+  500-line file ceiling (`_guardrails.py`, `_oracle.py`, `_numbers.py`),
+  and its tests with it; `bridge` still re-exports every name, so imports
+  and behaviour are unchanged.
 - `requirements/build.in` floors `dulwich >= 1.2.19` (it pinned 1.2.17), in
   place of Dependabot #45.
 - CI installs every dependency from the hash-pinned `requirements/ci.txt`
