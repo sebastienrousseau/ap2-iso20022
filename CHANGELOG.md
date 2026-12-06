@@ -81,6 +81,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (OpenSSF Scorecard PinnedDependencies); `cyclonedx-bom` 9.0.2, `tomli`
   and the GitHub Actions group moved up with Dependabot.
 - `glama.json` and the README badge row follow the MCP server standard.
+- `pip-licenses` 6.0.1 in the release SBOM tooling
+  (`requirements/sbom.txt`), in place of Dependabot #61, and a new
+  digest for the ClusterFuzzLite base image (Dependabot #62).
 
 ## [0.0.7] - 2026-10-04
 
