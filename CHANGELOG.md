@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it is compiled for 3.12, universally: that restores the pins (cachecontrol
   among them) a non-universal Dependabot recompile dropped, without which
   `pip install --require-hashes -r requirements/build.txt` failed.
+- The release tooling floors `filelock >= 4.3.0` and locks 4.3.3 (it
+  pinned 4.2.4), so none of the 30 filelock advisories published on
+  2026-12-04 (GHSA-jcf5-mpj4-xfg8 and 29 others, all fixed in 4.3.0) can
+  resolve. Only filelock moved in `requirements/build.txt`.
 - The release SBOM job points `cyclonedx-py environment` and `pip-licenses`
   at the Poetry venv (`poetry env info --executable`). Run through `poetry
   run`, they described their own interpreter, so the SBOM listed the SBOM
