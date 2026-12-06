@@ -37,7 +37,10 @@ step the caller takes with `pain001` or `pacs008`.
 
 | Area | Module | Responsibility |
 | :--- | :--- | :--- |
-| **Bridge** | `ap2_iso20022/bridge.py` | The library: normalisation, guardrails, conversion, the price oracle |
+| **Bridge** | `ap2_iso20022/bridge.py` | The library: normalisation, `check_mandate`, conversion; re-exports every name below |
+| **Guardrails** | `ap2_iso20022/_guardrails.py` | Tier-2 guardrails: spend caps, expiry, token amounts, x402 signature, EIP-2612 permit |
+| **Price oracle** | `ap2_iso20022/_oracle.py` | `get_token_fiat_rate`, the one open-world read |
+| **Numbers** | `ap2_iso20022/_numbers.py` | Decimal coercion shared by the bridge and the guardrails |
 | **Server** | `ap2_iso20022/server.py` | The MCP server, all tool / resource / prompt registrations |
 | **Entry point** | `ap2_iso20022.server:main` (console script: `ap2-iso20022-mcp`) | Launches the server over stdio, or over streamable HTTP / SSE with `--transport` (`_cli.py` + `_transports.py`, ADR 0001) |
 | **SDK shim** | `ap2_iso20022/_mcp_compat.py` | Builds the server on either supported major of the `mcp` SDK (2.x `MCPServer`, 1.x `FastMCP`) |
@@ -91,8 +94,9 @@ The current MCP surface:
 
 ## Extension points
 
-- **Add a guardrail or converter:** add a function in
-  `ap2_iso20022/bridge.py` with a test for the refusal path as well as
+- **Add a guardrail or converter:** add a converter to
+  `ap2_iso20022/bridge.py`, or a guardrail to
+  `ap2_iso20022/_guardrails.py` re-exported from `bridge.py`, with a test for the refusal path as well as
   the acceptance path (`CONTRIBUTING.md`).
 - **Add a tool:** add a function under `@server.tool(...)` in
   `ap2_iso20022/server.py`; pair it with tests in
