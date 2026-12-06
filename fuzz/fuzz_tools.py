@@ -75,7 +75,9 @@ def _decode(data: bytes) -> tuple[str, dict[str, Any]] | None:
     if not isinstance(call, dict) or not isinstance(call.get("args"), dict):
         return None
     tool = call.get("tool")
-    if tool not in TOOLS:
+    # Only a string can name a tool; a list or object here is unhashable
+    # and would make the lookup itself raise.
+    if not isinstance(tool, str) or tool not in TOOLS:
         return None
     return tool, call["args"]
 

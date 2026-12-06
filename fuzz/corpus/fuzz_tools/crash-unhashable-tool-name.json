@@ -1,0 +1,1 @@
+{"tool":{"owne":0,"deadline":1900000},"now":"validate_eip712_permit","args":{"permit":{"owner":"aaa","spender":"BBBBBB","value":"1","nonce":0,"deadline":"NaN"},"now_timestamp":1799999999}}
