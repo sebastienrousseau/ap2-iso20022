@@ -57,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `scripts/check_file_length.py` fails on any tracked `.py` file over 500
+  lines, with no baseline; it runs in `make check` and, through
+  `tests/test_file_length.py`, in CI.
 - `bridge.py` (596 lines) is split into cohesive modules under the
   500-line file ceiling (`_guardrails.py`, `_oracle.py`, `_numbers.py`),
   and its tests with it; `bridge` still re-exports every name, so imports
