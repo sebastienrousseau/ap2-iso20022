@@ -58,8 +58,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `scripts/check_file_length.py` fails on any tracked `.py` file over 500
-  lines, with no baseline; it runs in `make check` and, through
-  `tests/test_file_length.py`, in CI.
+  lines, with no baseline and no exemption, vendored files included; it
+  runs in `make check` and, through `tests/test_file_length.py`, in CI.
+- The shared suite conformance file (678 lines) is split by theme into
+  `tests/test_suite_conformance.py` (versioning, the coverage gate, the
+  Python floor) and `tests/test_suite_conformance_tooling.py` (shipped
+  files, toolchain, CI), each with its own canonical stamp. Every
+  assertion is unchanged; `_dev_spec` is split into helpers to bring it
+  under the complexity ceilings, and a new check fails if either file goes
+  missing.
 - `bridge.py` (596 lines) is split into cohesive modules under the
   500-line file ceiling (`_guardrails.py`, `_oracle.py`, `_numbers.py`),
   and its tests with it; `bridge` still re-exports every name, so imports

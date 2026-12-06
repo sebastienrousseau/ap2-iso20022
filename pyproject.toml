@@ -66,7 +66,7 @@ build-backend = "poetry.core.masonry.api"
 # repository's formatter rewrite it would make the checksum
 # unsatisfiable everywhere.
 [tool.black]
-extend-exclude = "tests/test_suite_conformance\\.py"
+extend-exclude = "tests/test_suite_conformance.*\\.py"
 line-length = 79
 target-version = ['py310']
 

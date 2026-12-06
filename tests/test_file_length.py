@@ -16,6 +16,8 @@
 """The 500-line file ceiling holds, through ``scripts/check_file_length.py``.
 
 CI runs pytest rather than ``make check``, so the gate runs here as well.
+The gate has no exemption: the vendored suite conformance files are
+measured like every other file.
 """
 
 import subprocess
