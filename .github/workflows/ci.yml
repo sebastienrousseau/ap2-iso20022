@@ -90,10 +90,10 @@ jobs:
           pip install --no-deps --no-build-isolation -e .
 
       - name: Ruff check
-        run: ruff check ap2_iso20022/ tests/ examples/ benches/
+        run: ruff check ap2_iso20022/ tests/ examples/ benches/ fuzz/
 
       - name: Black check
-        run: black --check ap2_iso20022/ tests/ examples/ benches/
+        run: black --check ap2_iso20022/ tests/ examples/ benches/ fuzz/
 
       - name: Mypy
         run: mypy ap2_iso20022/

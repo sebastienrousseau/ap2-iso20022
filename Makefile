@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-.PHONY: help install dev test lint format type-check security clean examples demo check
+.PHONY: help install dev test lint format type-check security file-length clean examples demo check
 
 PYTHON ?= python3
 POETRY ?= poetry
@@ -20,12 +20,12 @@ test: ## Run tests
 	$(POETRY) run pytest tests/ -v
 
 lint: ## Run linters (ruff + black check)
-	$(POETRY) run ruff check ap2_iso20022/ tests/
-	$(POETRY) run black --check ap2_iso20022/ tests/
+	$(POETRY) run ruff check ap2_iso20022/ tests/ fuzz/
+	$(POETRY) run black --check ap2_iso20022/ tests/ fuzz/
 
 format: ## Auto-format code (ruff fix + black)
-	$(POETRY) run ruff check --fix ap2_iso20022/ tests/
-	$(POETRY) run black ap2_iso20022/ tests/
+	$(POETRY) run ruff check --fix ap2_iso20022/ tests/ fuzz/
+	$(POETRY) run black ap2_iso20022/ tests/ fuzz/
 
 type-check: ## Run mypy type checking
 	$(POETRY) run mypy ap2_iso20022/
@@ -41,6 +41,9 @@ clean: ## Remove build artifacts and caches
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name '*.pyc' -delete 2>/dev/null || true
 
+file-length: ## Fail on any tracked .py file over 500 lines
+	$(PYTHON) scripts/check_file_length.py
+
 examples: ## Verify example scripts run
 	$(POETRY) run python examples/01_ap2_to_pain001.py
 	$(POETRY) run python examples/02_x402_to_pacs008.py
@@ -49,4 +52,4 @@ examples: ## Verify example scripts run
 demo: ## Render the README demo GIF with VHS
 	vhs .github/demo.tape
 
-check: lint type-check test examples ## Run all gates: lint + type-check + test + examples
+check: lint type-check test examples file-length ## Run all gates: lint + type-check + test + examples + file length

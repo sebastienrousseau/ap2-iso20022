@@ -1,0 +1,1 @@
+{"tool":"check_agent_spend_limits","args":{"agent_id":"agent-7","proposed_amount_usd":600,"per_tx_cap":1000,"daily_cap":5000,"monthly_cap":20000,"spent_today":4500,"spent_month":9000}}

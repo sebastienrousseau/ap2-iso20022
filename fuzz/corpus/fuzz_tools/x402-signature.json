@@ -1,0 +1,1 @@
+{"tool":"verify_x402_signature","args":{"mandate_json":"{\"mandate_id\": \"M-1\", \"amount\": \"5.00\"}","signature_hex":"0xec128d578cb7c8323745a24065dbed7c05afdc98a1dbbf30f81ee7cfbc83c99b64fac81bea92810087d1f48d0c923b92c68ef9f64d67d515e9e16291ef8723301b","expected_address":"0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"}}

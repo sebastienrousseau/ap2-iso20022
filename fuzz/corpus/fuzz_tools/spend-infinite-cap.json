@@ -1,0 +1,1 @@
+{"tool":"check_agent_spend_limits","args":{"agent_id":"a","proposed_amount_usd":600,"daily_cap":"-Infinity","spent_today":"Infinity"}}

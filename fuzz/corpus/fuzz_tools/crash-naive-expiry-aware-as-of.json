@@ -1,0 +1,1 @@
+{"tool":"check_mandate","args":{"mandate":{"mandate_id":"AP2-9","payer_name":"Alice","payer_account_iban":"DE89370400440532013000","payee_name":"Bob","payee_account_iban":"GB29NWBK60161331926819","currency":"EUR","amount":"250.00","expiry":"2026-12-31"},"as_of":"2026-06-01T00:00:00Z"}}

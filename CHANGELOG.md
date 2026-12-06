@@ -7,9 +7,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.0.8] - 2026-12-05
 
 ### Added
+
+- Fuzzing (AGENTS.md 6.1). `fuzz/fuzz_tools.py` is an Atheris target that
+  sends JSON tool calls, checked against each tool's signature as the MCP
+  layer does, to every tool but the network-bound `get_token_fiat_rate`,
+  the prompt and the guardrail resource. ClusterFuzzLite builds it from
+  `.clusterfuzzlite/` (base image pinned by digest, moved by Dependabot)
+  and runs it on every pull request (`.github/workflows/cflite-pr.yml`).
+  `make check` replays the committed corpus in `fuzz/corpus/fuzz_tools/`,
+  so a regression fails without Atheris installed.
 
 - Nano (`XNO`) in `normalize_token_amount` (30 decimal places, exact to
   every raw digit) and in `get_token_fiat_rate` (CoinGecko id `nano`), so
@@ -32,10 +41,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mcp >= 1.30.0, != 2.0.*, != 2.1.*` (GHSA-84m7-p3x7-pcfv), so neither
   affected range can resolve.
 
+### Fixed
+
+- `check_mandate` raised `TypeError` ("can't compare offset-naive and
+  offset-aware datetimes") when one of `expiry` and `as_of` carried a UTC
+  offset and the other did not, as in a date-only expiry checked against a
+  `...Z` timestamp. A value without an offset is now read as UTC.
+- A `NaN` or infinite number raised `decimal.InvalidOperation` out of
+  `normalize_ap2`, `normalize_x402`, `check_mandate`, `to_pain001`,
+  `to_pacs008`, `check_agent_spend_limits` and `validate_eip712_permit`
+  instead of returning an error or a violation. Such a value is now treated
+  as not a number. Both bugs were found by the new fuzz target.
+- `CITATION.cff` (0.0.6) and the supported-versions table in `SECURITY.md`
+  (0.0.5) had fallen behind the releases; both now name 0.0.8.
+
 ### Changed
 
+- `scripts/check_file_length.py` fails on any tracked `.py` file over 500
+  lines, with no baseline and no exemption, vendored files included; it
+  runs in `make check` and, through `tests/test_file_length.py`, in CI.
+- The shared suite conformance file (678 lines) is split by theme into
+  `tests/test_suite_conformance.py` (versioning, the coverage gate, the
+  Python floor) and `tests/test_suite_conformance_tooling.py` (shipped
+  files, toolchain, CI), each with its own canonical stamp. Every
+  assertion is unchanged; `_dev_spec` is split into helpers to bring it
+  under the complexity ceilings, and a new check fails if either file goes
+  missing.
+- `bridge.py` (596 lines) is split into cohesive modules under the
+  500-line file ceiling (`_guardrails.py`, `_oracle.py`, `_numbers.py`),
+  and its tests with it; `bridge` still re-exports every name, so imports
+  and behaviour are unchanged.
 - `requirements/build.in` floors `dulwich >= 1.2.19` (it pinned 1.2.17), in
   place of Dependabot #45.
+- CI installs every dependency from the hash-pinned `requirements/ci.txt`
+  (OpenSSF Scorecard PinnedDependencies); `cyclonedx-bom` 9.0.2, `tomli`
+  and the GitHub Actions group moved up with Dependabot.
+- `glama.json` and the README badge row follow the MCP server standard.
 
 ## [0.0.7] - 2026-10-04
 

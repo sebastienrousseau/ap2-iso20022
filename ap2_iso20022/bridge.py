@@ -38,13 +38,36 @@ The canonical mandate is a plain dict:
 
 from __future__ import annotations
 
-import re
-from datetime import date, datetime
-from decimal import Context, Decimal, InvalidOperation
+from datetime import date, datetime, timezone
 from typing import Any
 
-from eth_account import Account
-from eth_account.messages import encode_defunct
+# Numeric coercion, the price oracle and the tier-2 guardrails live in
+# their own modules; their public functions are re-exported here (see
+# ``__all__``), so ``ap2_iso20022.bridge`` stays the one import surface.
+from ap2_iso20022._guardrails import (
+    check_agent_spend_limits,
+    normalize_token_amount,
+    validate_eip712_permit,
+    validate_mandate_expiry,
+    verify_x402_signature,
+)
+from ap2_iso20022._numbers import _to_decimal
+from ap2_iso20022._oracle import get_token_fiat_rate
+
+__all__ = [
+    "check_agent_spend_limits",
+    "check_mandate",
+    "from_ap2",
+    "from_x402",
+    "get_token_fiat_rate",
+    "normalize_mandate",
+    "normalize_token_amount",
+    "to_pacs008",
+    "to_pain001",
+    "validate_eip712_permit",
+    "validate_mandate_expiry",
+    "verify_x402_signature",
+]
 
 # Core economic fields a mandate must carry to become a payment instruction.
 _REQUIRED = (
@@ -66,22 +89,9 @@ def _first(d: dict[str, Any], keys: tuple[str, ...]) -> Any:
     return None
 
 
-def _to_decimal(value: Any) -> Decimal | None:
-    """Coerce a value to Decimal via str (no binary-float noise); None if bad."""
-    if value in (None, ""):
-        return None
-    try:
-        return Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError):
-        return None
-
-
-def _decimal_or_raise(value: Any, name: str) -> Decimal:
-    """Coerce ``value`` to Decimal or raise ``ValueError`` naming the field."""
-    number = _to_decimal(value)
-    if number is None:
-        raise ValueError(f"{name} must be a number")
-    return number
+def _text(raw: dict[str, Any], key: str) -> str:
+    """``raw[key]`` as a string; missing, None and empty all read as empty."""
+    return str(raw.get(key, "") or "")
 
 
 def normalize_mandate(raw: dict[str, Any]) -> dict[str, Any]:
@@ -92,21 +102,21 @@ def normalize_mandate(raw: dict[str, Any]) -> dict[str, Any]:
             not a positive number.
     """
     mandate = {
-        "mandate_id": str(raw.get("mandate_id", "") or ""),
-        "payer_name": str(raw.get("payer_name", "") or ""),
-        "payer_account_iban": str(raw.get("payer_account_iban", "") or ""),
-        "payer_agent_bic": str(raw.get("payer_agent_bic", "") or ""),
-        "payee_name": str(raw.get("payee_name", "") or ""),
-        "payee_account_iban": str(raw.get("payee_account_iban", "") or ""),
-        "payee_agent_bic": str(raw.get("payee_agent_bic", "") or ""),
+        "mandate_id": _text(raw, "mandate_id"),
+        "payer_name": _text(raw, "payer_name"),
+        "payer_account_iban": _text(raw, "payer_account_iban"),
+        "payer_agent_bic": _text(raw, "payer_agent_bic"),
+        "payee_name": _text(raw, "payee_name"),
+        "payee_account_iban": _text(raw, "payee_account_iban"),
+        "payee_agent_bic": _text(raw, "payee_agent_bic"),
         "amount": raw.get("amount"),
-        "currency": str(raw.get("currency", "") or "").upper(),
-        "reference": str(raw.get("reference", "") or ""),
-        "execution_date": str(raw.get("execution_date", "") or ""),
+        "currency": _text(raw, "currency").upper(),
+        "reference": _text(raw, "reference"),
+        "execution_date": _text(raw, "execution_date"),
         "max_amount": raw.get("max_amount"),
-        "expiry": str(raw.get("expiry", "") or ""),
-        "proof_type": str(raw.get("proof_type", "") or ""),
-        "proof_value": str(raw.get("proof_value", "") or ""),
+        "expiry": _text(raw, "expiry"),
+        "proof_type": _text(raw, "proof_type"),
+        "proof_value": _text(raw, "proof_value"),
     }
     missing = [f for f in _REQUIRED if not mandate.get(f)]
     if missing:
@@ -191,13 +201,20 @@ def from_x402(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _parse_when(value: str) -> datetime | None:
-    """Parse an ISO date/datetime string to a datetime; None if unparseable."""
+    """Parse an ISO date/datetime string to a datetime; None if unparseable.
+
+    A value without a UTC offset is read as UTC, so a plain date and a
+    ``...Z`` timestamp compare instead of raising TypeError.
+    """
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
 
 
 def check_mandate(
@@ -219,15 +236,12 @@ def check_mandate(
     if missing:
         violations.append(f"missing required field(s): {', '.join(missing)}")
 
-    amount = _to_decimal(mandate.get("amount"))
-    cap = _to_decimal(mandate.get("max_amount"))
-    if amount is not None and cap is not None and amount > cap:
-        violations.append(f"amount {amount} exceeds spending cap {cap}")
-
-    expiry = _parse_when(str(mandate.get("expiry", "")))
-    now = _parse_when(as_of) if as_of else None
-    if expiry is not None and now is not None and now > expiry:
-        violations.append(f"mandate expired at {mandate['expiry']}")
+    for violation in (
+        _cap_violation(mandate),
+        _expiry_violation(mandate, as_of),
+    ):
+        if violation is not None:
+            violations.append(violation)
 
     if not (mandate.get("proof_type") and mandate.get("proof_value")):
         warnings.append(
@@ -240,6 +254,26 @@ def check_mandate(
         "violations": violations,
         "warnings": warnings,
     }
+
+
+def _cap_violation(mandate: dict[str, Any]) -> str | None:
+    """The spending-cap violation (``amount > max_amount``), if any."""
+    amount = _to_decimal(mandate.get("amount"))
+    cap = _to_decimal(mandate.get("max_amount"))
+    if amount is not None and cap is not None and amount > cap:
+        return f"amount {amount} exceeds spending cap {cap}"
+    return None
+
+
+def _expiry_violation(
+    mandate: dict[str, Any], as_of: str | None
+) -> str | None:
+    """The expiry violation, if both ``expiry`` and ``as_of`` are given."""
+    expiry = _parse_when(str(mandate.get("expiry", "")))
+    now = _parse_when(as_of) if as_of else None
+    if expiry is not None and now is not None and now > expiry:
+        return f"mandate expired at {mandate['expiry']}"
+    return None
 
 
 def _today_or(value: str) -> str:
@@ -287,83 +321,6 @@ def to_pain001(mandate: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# CoinGecko public simple-price endpoint (no API key). Token symbols map to
-# CoinGecko coin ids; the vs_currency is the lower-cased fiat code.
-_COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price"
-_TOKEN_IDS = {
-    "USDC": "usd-coin",
-    "USDT": "tether",
-    "EURC": "euro-coin",
-    "ETH": "ethereum",
-    "SOL": "solana",
-    "XNO": "nano",
-}
-
-
-def get_token_fiat_rate(
-    token_symbol: str, fiat_currency: str = "USD"
-) -> dict[str, Any]:
-    """Fetch a spot token->fiat rate from the CoinGecko public API.
-
-    Unlike the rest of this module this reaches an external service, so it is
-    an *open-world* read: the returned rate is a live spot price, not a
-    guarantee, and repeated calls may differ.
-
-    ``httpx`` is an optional dependency behind the ``oracle`` extra and is
-    imported lazily, so importing this module never requires it.
-
-    Args:
-        token_symbol: One of the supported symbols (USDC, USDT, EURC, ETH,
-            SOL, XNO); matched case-insensitively.
-        fiat_currency: Fiat currency code to price in (default ``USD``).
-
-    Returns:
-        On success ``{"token", "fiat_currency", "rate", "source"}`` where
-        ``rate`` is a Decimal-safe string. Mirrors the module's error
-        convention with ``{"error": ...}`` for an unsupported symbol, a
-        missing ``oracle`` extra, or a failed fetch.
-    """
-    symbol = str(token_symbol or "").upper()
-    coin_id = _TOKEN_IDS.get(symbol)
-    if coin_id is None:
-        return {
-            "error": (
-                f"unsupported token symbol {token_symbol!r}; supported: "
-                f"{', '.join(sorted(_TOKEN_IDS))}"
-            )
-        }
-
-    try:
-        import httpx
-    except ImportError:
-        return {
-            "error": (
-                "the price oracle requires the optional 'oracle' extra; "
-                "install it with: pip install ap2-iso20022[oracle]"
-            )
-        }
-
-    vs = str(fiat_currency or "USD").lower()
-    try:
-        response = httpx.get(
-            _COINGECKO_URL,
-            params={"ids": coin_id, "vs_currencies": vs},
-            timeout=10.0,
-        )
-        response.raise_for_status()
-        rate = response.json()[coin_id][vs]
-    except (httpx.HTTPError, KeyError, ValueError, TypeError):
-        # Transport failure, non-2xx status, or an unexpected payload shape.
-        return {"error": "oracle fetch failed"}
-
-    return {
-        "token": symbol,
-        "fiat_currency": vs.upper(),
-        "rate": str(rate),
-        "source": "coingecko",
-    }
-
-
 def to_pacs008(mandate: dict[str, Any]) -> dict[str, Any]:
     """Convert a canonical mandate into a ``pacs.008`` (FI-to-FI) record.
 
@@ -394,191 +351,3 @@ def to_pacs008(mandate: dict[str, Any]) -> dict[str, Any]:
         "creditor_account_iban": mandate["payee_account_iban"],
         "remittance_information": mandate["reference"],
     }
-
-
-# --- Tier-2 guardrails: agent spend, expiry, token, Web3 --------------------
-#
-# These are stateless, pure validators over their arguments. Anything that
-# needs "now" or a running spend total is supplied by the caller -- the server
-# never reads a clock or persists state, keeping every tool deterministic.
-
-
-# ISO 4217-style USD stablecoin / native-token base-unit precision. Base units
-# (the on-chain integer) divided by 10**decimals give the human amount.
-_TOKEN_DECIMALS = {
-    "USDC": 6,
-    "USDT": 6,
-    "EURC": 6,
-    "ETH": 18,
-    "SOL": 9,
-    # Nano: 1 XNO is 10**30 raw, more digits than the default 28-digit
-    # Decimal context holds; normalize_token_amount widens it.
-    "XNO": 30,
-}
-
-# EIP-2612 permit fields that must be present and well-formed.
-_PERMIT_FIELDS = ("owner", "spender", "value", "nonce", "deadline")
-
-_HEX_ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
-
-
-def _is_hex_address(value: Any) -> bool:
-    """Return True if ``value`` looks like a 20-byte 0x-prefixed address."""
-    return bool(_HEX_ADDRESS_RE.match(str(value)))
-
-
-def check_agent_spend_limits(
-    agent_id: str,
-    proposed_amount_usd: Any,
-    per_tx_cap: Any = 1000,
-    daily_cap: Any = 5000,
-    monthly_cap: Any = 20000,
-    spent_today: Any = 0,
-    spent_month: Any = 0,
-) -> dict[str, Any]:
-    """Check a proposed agent spend against per-tx / daily / monthly caps.
-
-    Stateless: the caller passes the current ``spent_today`` / ``spent_month``
-    running totals; nothing is persisted here. ``remaining_daily_cap`` is the
-    headroom left today before this transaction (``daily_cap - spent_today``).
-
-    Raises:
-        ValueError: if the proposed amount is not positive, or any cap/total is
-            not a number.
-    """
-    amount = _decimal_or_raise(proposed_amount_usd, "proposed_amount_usd")
-    if amount <= 0:
-        raise ValueError("proposed_amount_usd must be a positive number")
-    per_tx = _decimal_or_raise(per_tx_cap, "per_tx_cap")
-    daily = _decimal_or_raise(daily_cap, "daily_cap")
-    monthly = _decimal_or_raise(monthly_cap, "monthly_cap")
-    today = _decimal_or_raise(spent_today, "spent_today")
-    month = _decimal_or_raise(spent_month, "spent_month")
-
-    violations: list[str] = []
-    if amount > per_tx:
-        violations.append(
-            f"proposed amount {amount} exceeds per-transaction cap {per_tx}"
-        )
-    if today + amount > daily:
-        violations.append(
-            f"daily spend {today + amount} would exceed daily cap {daily}"
-        )
-    if month + amount > monthly:
-        violations.append(
-            f"monthly spend {month + amount} would exceed monthly cap "
-            f"{monthly}"
-        )
-
-    return {
-        "is_allowed": not violations,
-        "remaining_daily_cap": str(daily - today),
-        "violations": violations,
-    }
-
-
-def validate_mandate_expiry(
-    expiration_timestamp: Any, now_timestamp: Any
-) -> dict[str, Any]:
-    """Check a mandate's expiry by unix-epoch (seconds) comparison.
-
-    The caller supplies ``now_timestamp`` -- the server never reads the system
-    clock, so the check stays deterministic. A mandate is valid while ``now``
-    is strictly before ``expiration``.
-
-    Raises:
-        ValueError: if either timestamp is not a number.
-    """
-    expiration = _decimal_or_raise(
-        expiration_timestamp, "expiration_timestamp"
-    )
-    now = _decimal_or_raise(now_timestamp, "now_timestamp")
-    return {"is_valid": now < expiration}
-
-
-def normalize_token_amount(
-    raw_base_units: Any, token_symbol: Any
-) -> dict[str, Any]:
-    """Normalise raw on-chain base units to a human token amount.
-
-    Divides ``raw_base_units`` by ``10**decimals`` for the token's precision
-    (USDC/USDT/EURC=6, SOL=9, ETH=18, XNO=30) and trims trailing zeros.
-
-    Raises:
-        ValueError: on an unsupported token, a non-numeric amount, or a
-            negative amount.
-    """
-    symbol = str(token_symbol or "").upper()
-    if symbol not in _TOKEN_DECIMALS:
-        raise ValueError(f"unsupported token: {token_symbol!r}")
-    decimals = _TOKEN_DECIMALS[symbol]
-    raw = _decimal_or_raise(raw_base_units, "raw_base_units")
-    if raw < 0:
-        raise ValueError("raw_base_units must be non-negative")
-    # scaleb shifts the decimal point without rounding the coefficient; format
-    # 'f' forces fixed-point (never scientific), then trim the fraction. The
-    # '.' introduced by decimals >= 6 makes the strip safe for whole amounts.
-    # The context is as wide as the amount, so no digit is rounded away
-    # (an XNO amount can carry 39 significant digits).
-    context = Context(prec=max(len(raw.as_tuple().digits), 28))
-    fixed = format(raw.scaleb(-decimals, context=context), "f")
-    amount = fixed.rstrip("0").rstrip(".")
-    return {"amount": amount, "decimals": decimals}
-
-
-def verify_x402_signature(
-    mandate_json: str, signature_hex: str, expected_address: str
-) -> dict[str, Any]:
-    """Verify an x402 EIP-191 ``personal_sign`` over the mandate JSON.
-
-    Recovers the signer from the signature using ``eth_account`` and compares
-    it (case-insensitively) to ``expected_address``.
-
-    Raises:
-        ValueError: if the signature is malformed and no signer can be
-            recovered.
-    """
-    message = encode_defunct(text=mandate_json)
-    try:
-        recovered = Account.recover_message(message, signature=signature_hex)
-    except Exception as exc:  # malformed signature / bad hex / wrong length
-        raise ValueError(f"malformed signature: {exc}") from exc
-    is_valid = str(recovered).lower() == str(expected_address).lower()
-    return {"is_valid": is_valid, "recovered_address": str(recovered)}
-
-
-def validate_eip712_permit(
-    permit: dict[str, Any], now_timestamp: Any
-) -> dict[str, Any]:
-    """Validate the EIP-2612 permit fields and its deadline.
-
-    Checks ``owner``/``spender``/``value``/``nonce``/``deadline`` are present
-    and well-formed (addresses are 0x-prefixed 20-byte hex; value/nonce/
-    deadline are numeric) and that ``deadline`` is not before the
-    caller-supplied ``now_timestamp``.
-
-    Raises:
-        ValueError: if ``now_timestamp`` is not a number.
-    """
-    violations: list[str] = []
-
-    missing = [f for f in _PERMIT_FIELDS if permit.get(f) in (None, "")]
-    if missing:
-        violations.append(f"missing permit field(s): {', '.join(missing)}")
-
-    for field in ("owner", "spender"):
-        value = permit.get(field)
-        if value not in (None, "") and not _is_hex_address(value):
-            violations.append(f"{field} is not a valid address: {value!r}")
-
-    for field in ("value", "nonce", "deadline"):
-        value = permit.get(field)
-        if value not in (None, "") and _to_decimal(value) is None:
-            violations.append(f"{field} is not a valid number: {value!r}")
-
-    now = _decimal_or_raise(now_timestamp, "now_timestamp")
-    deadline = _to_decimal(permit.get("deadline"))
-    if deadline is not None and deadline < now:
-        violations.append(f"permit deadline {deadline} is in the past")
-
-    return {"is_valid": not violations, "violations": violations}

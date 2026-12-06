@@ -1,0 +1,1 @@
+{"tool":"validate_eip712_permit","args":{"permit":{"owner":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","spender":"0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB","value":"1","nonce":0,"deadline":"NaN"},"now_timestamp":1800000000}}
