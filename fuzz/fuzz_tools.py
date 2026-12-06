@@ -24,10 +24,17 @@ Run (Linux x86_64; ClusterFuzzLite builds it from ``.clusterfuzzlite``)::
 """
 
 import json
+import os
 import sys
 from typing import Any
 
 import atheris
+
+# pycryptodome (reached through eth_account) loads its native helpers with
+# RTLD_DEEPBIND, which the AddressSanitizer runtime refuses, so the ASan
+# build died at startup. This is pycryptodome's documented switch to load
+# them without it; it must be set before anything imports Crypto.
+os.environ.setdefault("PYCRYPTODOME_DISABLE_DEEPBIND", "1")
 
 with atheris.instrument_imports():
     import pydantic
