@@ -97,3 +97,16 @@ jobs:
 
       - name: Mypy
         run: mypy ap2_iso20022/
+
+      # The page is built from the argument parser. Installing into an empty
+      # folder proves that a person gets it, and uninstalling that it goes.
+      - name: Manual page
+        env:
+          MAN_PYTHON: python
+          STAGE: ${{ runner.temp }}/stage
+        run: |
+          make man-check
+          make install-man DESTDIR="$STAGE"
+          test -s "$STAGE/usr/local/share/man/man1/ap2-iso20022-mcp.1"
+          make uninstall-man DESTDIR="$STAGE"
+          test ! -e "$STAGE/usr/local/share/man/man1/ap2-iso20022-mcp.1"

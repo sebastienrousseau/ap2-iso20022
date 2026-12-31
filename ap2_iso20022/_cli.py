@@ -63,10 +63,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def serve(
-    server: Any, argv: Sequence[str] | None, prog: str, version: str
-) -> None:
-    """Parse ``argv`` and run ``server``: the body of every ``main()``."""
+def build_parser(prog: str, version: str) -> argparse.ArgumentParser:
+    """The parser behind ``--help``, and the source of the manual page."""
     parser = argparse.ArgumentParser(
         prog=prog,
         description=f"{prog} {version}: an MCP server. Speaks stdio by default.",
@@ -75,5 +73,13 @@ def serve(
         "--version", action="version", version=f"{prog} {version}"
     )
     add_arguments(parser)
+    return parser
+
+
+def serve(
+    server: Any, argv: Sequence[str] | None, prog: str, version: str
+) -> None:
+    """Parse ``argv`` and run ``server``: the body of every ``main()``."""
+    parser = build_parser(prog, version)
     args = parser.parse_args(argv)
     run(server, args.transport, args.host, args.port)

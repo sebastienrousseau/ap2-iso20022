@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A manual page, `ap2-iso20022-mcp(1)`. `make man` builds it from the argument
+  parser with `argparse-manpage`; what the parser cannot say (exit status,
+  examples, where to report a bug) stands in `man/ap2-iso20022-mcp.include`.
+  `make install-man` and `make uninstall-man` take `PREFIX` and `DESTDIR`.
+  A test compares the page with `--help` both ways, and CI fails when the
+  page is missing or `man` warns about it. The wheel does not carry the
+  page: poetry-core cannot put files under `share/man`.
+
+### Security
+
+- `docutils` 0.23.2 in the build tools, with a floor of 0.23.1: older
+  releases have two advisories. `ruff` 0.17.8 and `mypy` 2.5.0.
+
+### Added
+
 - Fuzzing (AGENTS.md 6.1). `fuzz/fuzz_tools.py` is an Atheris target that
   sends JSON tool calls, checked against each tool's signature as the MCP
   layer does, to every tool but the network-bound `get_token_fiat_rate`,
