@@ -50,6 +50,8 @@ black = "^26.3.1"
 ruff = ">=0.1,<0.18"
 mypy = ">=1.11,<3.0"
 bandit = "^1.7.0"
+# `make man` builds the manual page from the argument parser.
+argparse-manpage = ">=4.8"
 # tests/test_suite_conformance.py parses pyproject.toml. tomllib is
 # stdlib only from 3.11 and the suite floor is 3.10, so without the
 # backport the conformance gate does not run there at all.

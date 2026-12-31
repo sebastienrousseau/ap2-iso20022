@@ -29,3 +29,5 @@ tomli>=2 ; python_version < "3.11"
 ruff>=0.1,<0.18
 black>=26.3.1
 mypy>=1.11,<3.0
+# `make man` builds the manual page from the argument parser.
+argparse-manpage>=4.8
