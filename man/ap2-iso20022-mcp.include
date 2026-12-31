@@ -1,0 +1,62 @@
+[>DESCRIPTION]
+.\" SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+.\" SPDX-License-Identifier: Apache-2.0 OR MIT
+.\" What the argument parser cannot say. "make man" joins the two.
+ap2\-iso20022\-mcp gives AI agents tools that turn a payment mandate of an agent
+(AP2 or x402) into a record for an ISO 20022 pain.001 or pacs.008 message.
+Before that they check the mandate: its spending cap, its expiry and its
+signature.
+.PP
+Normally an MCP client starts the program and talks to it through standard
+input and output.
+Started by hand without options, it waits for such a client; Ctrl+D ends it.
+With \fB\-\-transport\fR it listens on a network address instead.
+It then asks nobody for a password: keep it on the local computer, or put it
+behind a gateway that you trust.
+.PP
+
+/^\.SH OPTIONS$/
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+show this help message and exit
+
+[=EXIT STATUS]
+.TP
+.B 0
+The client closed the connection, or \fB\-\-help\fR or \fB\-\-version\fR was
+asked for.
+.TP
+.B 1
+The port is outside 1 to 65535.
+.TP
+.B 2
+The command line has an unknown option or value.
+.TP
+.B 3
+The server could not listen, for example because the port is in use.
+
+[=EXAMPLES]
+Serve one client over standard input and output, as an MCP client does:
+.PP
+.RS 4
+.EX
+ap2\-iso20022\-mcp
+.EE
+.RE
+.PP
+Listen on this computer, at http://127.0.0.1:8080/mcp:
+.PP
+.RS 4
+.EX
+ap2\-iso20022\-mcp \-\-transport streamable\-http \-\-port 8080
+.EE
+.RE
+
+[=REPORTING BUGS]
+.UR https://github.com/sebastienrousseau/ap2\-iso20022/issues
+.UE
+
+[=SEE ALSO]
+.BR pain001\-mcp (1),
+.BR pacs008\-mcp (1),
+.BR iso20022\-mcp (1)

@@ -15,3 +15,5 @@ virtualenv>=21.14.13
 filelock>=4.3.0
 # certifi PYSEC-2026-4320 (GHSA-6q48-6c7w-9gw2), fixed in 2026.10.19.
 certifi>=2026.10.19
+# docutils < 0.23.1: two advisories, one of them high.
+docutils>=0.23.1

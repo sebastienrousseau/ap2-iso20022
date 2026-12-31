@@ -46,6 +46,7 @@ stdio by default; ``--transport streamable-http`` or ``--transport sse``
 listens on ``--host``/``--port`` instead. See :mod:`ap2_iso20022._cli`.
 """
 
+import argparse
 import json
 from typing import Annotated, Any
 
@@ -464,6 +465,11 @@ def guardrail_policy(
             }
         )
     return json.dumps(policy)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The command line of ``ap2-iso20022-mcp``; ``make man`` reads it."""
+    return _cli.build_parser("ap2-iso20022-mcp", __version__)
 
 
 def main(argv: list[str] | None = None) -> None:
